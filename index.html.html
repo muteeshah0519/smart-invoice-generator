@@ -1,0 +1,966 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart Invoice Generator — Pakistan Freelance & SME Edition</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+
+    /* Crisp number alignment */
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Print Styles: Hide all controls and print ONLY the invoice preview */
+    @media print {
+      @page {
+        size: A4;
+        margin: 12mm;
+      }
+
+      body {
+        background: #ffffff !important;
+        color: #0f172a !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+
+      .no-print {
+        display: none !important;
+      }
+
+      main {
+        display: block !important;
+        max-width: 100% !important;
+        width: 100% !important;
+        padding: 0 !important;
+        margin: 0 !important;
+      }
+
+      .preview-wrapper {
+        width: 100% !important;
+        max-width: 100% !important;
+        position: static !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+
+      #invoice-preview {
+        box-shadow: none !important;
+        border: none !important;
+        border-radius: 0 !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        width: 100% !important;
+      }
+
+      tr, .avoid-break {
+        break-inside: avoid;
+      }
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 antialiased min-h-screen flex flex-col">
+
+  <!-- Top Navigation / Action Bar -->
+  <header class="no-print bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand -->
+      <div class="flex items-center gap-3">
+        <div class="h-10 w-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold text-slate-900 leading-tight">Smart Invoice Generator</h1>
+          <p class="text-xs text-slate-500 flex items-center gap-1.5">
+            <span>Built for Pakistani Freelancers &amp; SMEs</span>
+            <span class="text-slate-300">•</span>
+            <span id="autosave-status" class="text-emerald-600 font-medium">Auto-saved</span>
+          </p>
+        </div>
+      </div>
+
+      <!-- Toolbar Actions -->
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="btn-save-draft" type="button"
+          class="inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 hover:border-slate-400 transition">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4" />
+          </svg>
+          Save Draft
+        </button>
+
+        <button id="btn-load-draft" type="button"
+          class="inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 hover:border-slate-400 transition">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+          </svg>
+          Load Draft
+        </button>
+
+        <button id="btn-new-invoice" type="button"
+          class="inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 hover:border-slate-400 transition">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+          </svg>
+          New
+        </button>
+
+        <button id="btn-whatsapp" type="button"
+          class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg hover:bg-emerald-100 transition">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="currentColor" viewBox="0 0 24 24">
+            <path d="M12.031 2c-5.516 0-9.969 4.453-9.969 9.969 0 1.766.469 3.484 1.344 5l-1.406 5.156 5.281-1.375c1.469.797 3.109 1.219 4.75 1.219 5.516 0 9.969-4.453 9.969-9.969S17.547 2 12.031 2zm5.813 14.125c-.25.703-1.438 1.344-2 1.422-.516.078-1.172.109-1.891-.125-.438-.141-1-.328-1.719-.641-3.031-1.313-5-4.375-5.156-4.578-.156-.203-1.234-1.641-1.234-3.125s.781-2.219 1.063-2.516c.281-.297.609-.375.813-.375.203 0 .406 0 .578.016.188.016.438-.078.688.516.25.609.859 2.094.938 2.25.078.156.125.344.031.547-.094.203-.141.328-.297.5-.156.172-.328.391-.469.516-.156.156-.313.328-.141.641.172.313.781 1.297 1.672 2.094 1.156 1.031 2.125 1.344 2.438 1.5.313.156.484.125.672-.078.188-.203.781-.906.984-1.219.203-.313.422-.266.703-.156.281.109 1.797.844 2.109 1 .313.156.516.234.594.359.078.125.078.734-.172 1.438z"/>
+          </svg>
+          Copy Summary for WhatsApp
+        </button>
+
+        <button id="btn-print" type="button"
+          class="inline-flex items-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 shadow-sm transition">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+          </svg>
+          Download / Print PDF
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- LEFT COLUMN: Invoice Editor Form -->
+      <section class="no-print lg:col-span-6 space-y-5">
+
+        <!-- Business & Client Info Card -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 space-y-5">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+            <h2 class="text-sm font-bold uppercase tracking-wider text-slate-500">Invoice Details</h2>
+            <!-- Currency Selector -->
+            <div class="flex items-center gap-2">
+              <label for="currency" class="text-xs font-medium text-slate-600">Currency:</label>
+              <select id="currency"
+                class="text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <option value="PKR" selected>PKR (Rs.)</option>
+                <option value="USD">USD ($)</option>
+                <option value="AED">AED (د.إ)</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Sender / Business Details -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div class="sm:col-span-2">
+              <label for="businessName" class="block text-xs font-semibold text-slate-700 mb-1.5">Your Business / Freelancer Name *</label>
+              <input id="businessName" type="text" placeholder="e.g. Hamza Digital Studio"
+                class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition" />
+            </div>
+
+            <div>
+              <label for="businessContact" class="block text-xs font-semibold text-slate-700 mb-1.5">Business Phone / Email <span class="text-slate-400 font-normal">(Optional)</span></label>
+              <input id="businessContact" type="text" placeholder="e.g. +92 300 1234567"
+                class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition" />
+            </div>
+
+            <div>
+              <label for="invoiceNumber" class="block text-xs font-semibold text-slate-700 mb-1.5">Invoice Number</label>
+              <div class="flex gap-1.5">
+                <input id="invoiceNumber" type="text" placeholder="INV-1001"
+                  class="w-full px-3.5 py-2.5 text-sm font-medium bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition" />
+                <button id="btn-regen-inv" type="button" title="Generate next invoice number"
+                  class="px-2.5 py-2 text-slate-500 bg-slate-50 border border-slate-200 rounded-xl hover:bg-slate-100 hover:text-indigo-600 transition">
+                  <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Client & Dates -->
+          <div class="pt-2 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label for="clientName" class="block text-xs font-semibold text-slate-700 mb-1.5">Client Name / Company *</label>
+              <input id="clientName" type="text" placeholder="e.g. Crescent Textiles Pvt Ltd"
+                class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition" />
+            </div>
+
+            <div>
+              <label for="clientContact" class="block text-xs font-semibold text-slate-700 mb-1.5">Client Phone / Email</label>
+              <input id="clientContact" type="text" placeholder="e.g. 0321-9876543 / ali@company.pk"
+                class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition" />
+            </div>
+
+            <div>
+              <label for="invoiceDate" class="block text-xs font-semibold text-slate-700 mb-1.5">Invoice Date</label>
+              <input id="invoiceDate" type="date"
+                class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition" />
+            </div>
+
+            <div>
+              <label for="dueDate" class="block text-xs font-semibold text-slate-700 mb-1.5">Due Date</label>
+              <input id="dueDate" type="date"
+                class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Line Items Card -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 space-y-4">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+            <h2 class="text-sm font-bold uppercase tracking-wider text-slate-500">Line Items</h2>
+            <button id="btn-add-item" type="button"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-indigo-600 bg-indigo-50 rounded-lg hover:bg-indigo-100 transition">
+              <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+              </svg>
+              Add Item
+            </button>
+          </div>
+
+          <!-- Column Headers (Desktop) -->
+          <div class="hidden sm:grid sm:grid-cols-12 gap-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400 px-1">
+            <div class="col-span-5">Description</div>
+            <div class="col-span-2 text-right">Qty</div>
+            <div class="col-span-3 text-right">Unit Price</div>
+            <div class="col-span-2 text-right">Action</div>
+          </div>
+
+          <!-- Dynamic Line Items Container -->
+          <div id="line-items-container" class="space-y-3"></div>
+
+          <!-- Tax, Discount & Payment Notes -->
+          <div class="pt-4 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label for="taxRate" class="block text-xs font-semibold text-slate-700 mb-1.5">GST / Tax (%)</label>
+              <div class="relative">
+                <input id="taxRate" type="number" min="0" max="100" step="0.1" placeholder="0"
+                  class="w-full px-3.5 py-2.5 pr-8 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 transition tabular-nums" />
+                <span class="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400">%</span>
+              </div>
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between mb-1.5">
+                <label for="discountValue" class="text-xs font-semibold text-slate-700">Discount</label>
+                <div class="inline-flex rounded-md bg-slate-100 p-0.5 text-[11px] font-semibold">
+                  <button type="button" id="disc-mode-flat" class="px-2 py-0.5 rounded bg-white text-indigo-600 shadow-sm transition">Flat</button>
+                  <button type="button" id="disc-mode-pct" class="px-2 py-0.5 rounded text-slate-500 hover:text-slate-700 transition">%</button>
+                </div>
+              </div>
+              <input id="discountValue" type="number" min="0" step="any" placeholder="0"
+                class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 transition tabular-nums" />
+            </div>
+
+            <div class="sm:col-span-2">
+              <label for="paymentNotes" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                Payment Details / Notes <span class="text-slate-400 font-normal">(Bank IBAN, JazzCash, Easypaisa, etc.)</span>
+              </label>
+              <textarea id="paymentNotes" rows="2" placeholder="e.g. Meezan Bank IBAN: PK00MEZN0001234567890123 | JazzCash: 0300-1234567"
+                class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 transition resize-none"></textarea>
+            </div>
+          </div>
+        </div>
+
+      </section>
+
+      <!-- RIGHT COLUMN: Live Invoice Preview -->
+      <section class="preview-wrapper lg:col-span-6 lg:sticky lg:top-24">
+        <div class="no-print flex items-center justify-between mb-2.5 px-1">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+            <span class="h-2 w-2 rounded-full bg-emerald-500 animate-pulse"></span>
+            Live Invoice Preview
+          </span>
+          <span class="text-xs text-slate-400">Ready for A4 Print / PDF</span>
+        </div>
+
+        <!-- Printable Invoice Sheet -->
+        <div id="invoice-preview" class="bg-white rounded-2xl border border-slate-200 shadow-lg p-6 sm:p-10 text-slate-800">
+          <!-- Top Accent Bar -->
+          <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-6 pb-8 border-b border-slate-200">
+            <div>
+              <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-indigo-50 text-indigo-700 text-[11px] font-bold uppercase tracking-wider mb-3">
+                Invoice
+              </div>
+              <h2 id="prev-businessName" class="text-2xl font-extrabold text-slate-900 tracking-tight">Your Business Name</h2>
+              <p id="prev-businessContact" class="text-sm text-slate-500 mt-1"></p>
+            </div>
+
+            <div class="sm:text-right space-y-1">
+              <div class="text-xs font-semibold uppercase tracking-wider text-slate-400">Invoice No.</div>
+              <div id="prev-invoiceNumber" class="text-xl font-bold text-indigo-600 tabular-nums">INV-1001</div>
+              <div class="pt-2 text-xs text-slate-500 space-y-0.5">
+                <div><span class="font-medium text-slate-600">Issued:</span> <span id="prev-invoiceDate" class="tabular-nums">—</span></div>
+                <div><span class="font-medium text-slate-600">Due Date:</span> <span id="prev-dueDate" class="tabular-nums font-semibold text-slate-700">—</span></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Bill To Section -->
+          <div class="py-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Bill To</div>
+              <div id="prev-clientName" class="text-base font-bold text-slate-900">Client Name</div>
+              <div id="prev-clientContact" class="text-sm text-slate-500 mt-0.5">Client phone or email</div>
+            </div>
+            <div class="sm:text-right bg-slate-50 rounded-xl px-4 py-3 border border-slate-100">
+              <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Amount Due</div>
+              <div id="prev-heroTotal" class="text-2xl font-extrabold text-slate-900 tabular-nums mt-0.5">PKR 0</div>
+            </div>
+          </div>
+
+          <!-- Line Items Table -->
+          <div class="mt-2 overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-y border-slate-200 bg-slate-50/80 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  <th class="py-3 px-3">Description</th>
+                  <th class="py-3 px-2 text-right w-16">Qty</th>
+                  <th class="py-3 px-2 text-right w-28">Unit Price</th>
+                  <th class="py-3 px-3 text-right w-32">Total</th>
+                </tr>
+              </thead>
+              <tbody id="prev-items-body" class="divide-y divide-slate-100 text-sm">
+                <!-- Populated dynamically -->
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Totals Summary -->
+          <div class="mt-6 pt-4 border-t border-slate-200 flex justify-end avoid-break">
+            <div class="w-full sm:w-72 space-y-2.5 text-sm">
+              <div class="flex justify-between text-slate-600">
+                <span>Subtotal</span>
+                <span id="prev-subtotal" class="font-medium text-slate-800 tabular-nums">PKR 0</span>
+              </div>
+              <div id="prev-discount-row" class="flex justify-between text-slate-600 hidden">
+                <span id="prev-discount-label">Discount</span>
+                <span id="prev-discount" class="font-medium text-emerald-600 tabular-nums">- PKR 0</span>
+              </div>
+              <div id="prev-tax-row" class="flex justify-between text-slate-600 hidden">
+                <span id="prev-tax-label">GST / Tax (0%)</span>
+                <span id="prev-tax" class="font-medium text-slate-800 tabular-nums">PKR 0</span>
+              </div>
+              <div class="pt-3 border-t-2 border-slate-900 flex justify-between items-baseline">
+                <span class="text-base font-bold text-slate-900">Grand Total</span>
+                <span id="prev-grandTotal" class="text-xl font-extrabold text-indigo-600 tabular-nums">PKR 0</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Payment Notes & Footer -->
+          <div id="prev-notes-wrapper" class="mt-8 pt-6 border-t border-slate-100 avoid-break hidden">
+            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Payment Instructions / Notes</div>
+            <p id="prev-paymentNotes" class="text-xs text-slate-600 whitespace-pre-line leading-relaxed"></p>
+          </div>
+
+          <div class="mt-8 pt-4 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-400">
+            <span>Thank you for your business!</span>
+            <span id="prev-currency-badge" class="font-semibold text-slate-500">Currency: PKR</span>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="no-print fixed bottom-5 right-5 z-50 transform translate-y-4 opacity-0 pointer-events-none transition-all duration-200">
+    <div class="bg-slate-900 text-white text-sm font-medium px-4 py-2.5 rounded-xl shadow-lg flex items-center gap-2">
+      <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-emerald-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+      </svg>
+      <span id="toast-message">Saved!</span>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const AUTOSAVE_KEY = 'pk_smart_invoice_autosave_v1';
+      const DRAFT_KEY = 'pk_smart_invoice_saved_draft_v1';
+      const SEQ_KEY = 'pk_smart_invoice_seq_v1';
+
+      // Helper for default dates
+      function formatDateInput(dateObj) {
+        const y = dateObj.getFullYear();
+        const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+        const d = String(dateObj.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      }
+
+      function getDefaultDates() {
+        const today = new Date();
+        const due = new Date();
+        due.setDate(today.getDate() + 7);
+        return {
+          today: formatDateInput(today),
+          due: formatDateInput(due),
+        };
+      }
+
+      function getNextInvoiceNumber(increment = false) {
+        let seq = parseInt(localStorage.getItem(SEQ_KEY) || '1001', 10);
+        if (isNaN(seq) || seq < 1001) seq = 1001;
+        if (increment) {
+          seq += 1;
+          localStorage.setItem(SEQ_KEY, String(seq));
+        }
+        return `INV-${seq}`;
+      }
+
+      function createDefaultState(invoiceNum = null) {
+        const dates = getDefaultDates();
+        return {
+          currency: 'PKR',
+          businessName: '',
+          businessContact: '',
+          invoiceNumber: invoiceNum || getNextInvoiceNumber(false),
+          clientName: '',
+          clientContact: '',
+          invoiceDate: dates.today,
+          dueDate: dates.due,
+          taxRate: 0,
+          discountValue: 0,
+          discountMode: 'flat', // 'flat' | 'pct'
+          paymentNotes: '',
+          items: [
+            { id: cryptoRandomId(), description: 'Website Design & Development', qty: 1, price: 35000 },
+          ],
+        };
+      }
+
+      function cryptoRandomId() {
+        return Math.random().toString(36).slice(2, 10);
+      }
+
+      // Application State
+      let state = loadAutoSave() || createDefaultState();
+
+      // DOM References
+      const els = {
+        currency: document.getElementById('currency'),
+        businessName: document.getElementById('businessName'),
+        businessContact: document.getElementById('businessContact'),
+        invoiceNumber: document.getElementById('invoiceNumber'),
+        clientName: document.getElementById('clientName'),
+        clientContact: document.getElementById('clientContact'),
+        invoiceDate: document.getElementById('invoiceDate'),
+        dueDate: document.getElementById('dueDate'),
+        taxRate: document.getElementById('taxRate'),
+        discountValue: document.getElementById('discountValue'),
+        discModeFlat: document.getElementById('disc-mode-flat'),
+        discModePct: document.getElementById('disc-mode-pct'),
+        paymentNotes: document.getElementById('paymentNotes'),
+        itemsContainer: document.getElementById('line-items-container'),
+        autosaveStatus: document.getElementById('autosave-status'),
+
+        // Preview elements
+        prevBusinessName: document.getElementById('prev-businessName'),
+        prevBusinessContact: document.getElementById('prev-businessContact'),
+        prevInvoiceNumber: document.getElementById('prev-invoiceNumber'),
+        prevInvoiceDate: document.getElementById('prev-invoiceDate'),
+        prevDueDate: document.getElementById('prev-dueDate'),
+        prevClientName: document.getElementById('prev-clientName'),
+        prevClientContact: document.getElementById('prev-clientContact'),
+        prevHeroTotal: document.getElementById('prev-heroTotal'),
+        prevItemsBody: document.getElementById('prev-items-body'),
+        prevSubtotal: document.getElementById('prev-subtotal'),
+        prevDiscountRow: document.getElementById('prev-discount-row'),
+        prevDiscountLabel: document.getElementById('prev-discount-label'),
+        prevDiscount: document.getElementById('prev-discount'),
+        prevTaxRow: document.getElementById('prev-tax-row'),
+        prevTaxLabel: document.getElementById('prev-tax-label'),
+        prevTax: document.getElementById('prev-tax'),
+        prevGrandTotal: document.getElementById('prev-grandTotal'),
+        prevNotesWrapper: document.getElementById('prev-notes-wrapper'),
+        prevPaymentNotes: document.getElementById('prev-paymentNotes'),
+        prevCurrencyBadge: document.getElementById('prev-currency-badge'),
+
+        // Buttons
+        btnAddItem: document.getElementById('btn-add-item'),
+        btnRegenInv: document.getElementById('btn-regen-inv'),
+        btnPrint: document.getElementById('btn-print'),
+        btnWhatsapp: document.getElementById('btn-whatsapp'),
+        btnSaveDraft: document.getElementById('btn-save-draft'),
+        btnLoadDraft: document.getElementById('btn-load-draft'),
+        btnNewInvoice: document.getElementById('btn-new-invoice'),
+
+        toast: document.getElementById('toast'),
+        toastMessage: document.getElementById('toast-message'),
+      };
+
+      // Currency Formatting
+      function formatMoney(amount, currency = state.currency) {
+        const num = Number(amount) || 0;
+        const isWhole = Math.abs(num - Math.round(num)) < 0.001;
+
+        if (currency === 'USD') {
+          return '$' + num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+        if (currency === 'AED') {
+          return 'AED ' + num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+        // Default PKR: show whole numbers cleanly, or 2 decimals if fractional
+        return 'PKR ' + num.toLocaleString('en-PK', {
+          minimumFractionDigits: isWhole ? 0 : 2,
+          maximumFractionDigits: 2,
+        });
+      }
+
+      function formatDisplayDate(dateStr) {
+        if (!dateStr) return '—';
+        const parts = dateStr.split('-');
+        if (parts.length !== 3) return dateStr;
+        const dt = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+        return dt.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      // Calculate Totals
+      function calculateTotals() {
+        const subtotal = state.items.reduce((sum, item) => {
+          const qty = Math.max(0, Number(item.qty) || 0);
+          const price = Math.max(0, Number(item.price) || 0);
+          return sum + qty * price;
+        }, 0);
+
+        const rawDisc = Math.max(0, Number(state.discountValue) || 0);
+        let discountAmount = state.discountMode === 'pct'
+          ? subtotal * (Math.min(rawDisc, 100) / 100)
+          : Math.min(rawDisc, subtotal);
+
+        const taxableAmount = Math.max(0, subtotal - discountAmount);
+        const taxRate = Math.max(0, Math.min(100, Number(state.taxRate) || 0));
+        const taxAmount = taxableAmount * (taxRate / 100);
+        const grandTotal = Math.max(0, taxableAmount + taxAmount);
+
+        return { subtotal, discountAmount, taxRate, taxAmount, grandTotal };
+      }
+
+      // Populate Form Inputs from State
+      function syncFormFromState() {
+        els.currency.value = state.currency || 'PKR';
+        els.businessName.value = state.businessName || '';
+        els.businessContact.value = state.businessContact || '';
+        els.invoiceNumber.value = state.invoiceNumber || '';
+        els.clientName.value = state.clientName || '';
+        els.clientContact.value = state.clientContact || '';
+        els.invoiceDate.value = state.invoiceDate || '';
+        els.dueDate.value = state.dueDate || '';
+        els.taxRate.value = state.taxRate || '';
+        els.discountValue.value = state.discountValue || '';
+        els.paymentNotes.value = state.paymentNotes || '';
+        updateDiscountModeUI();
+        renderLineItemsEditor();
+      }
+
+      function updateDiscountModeUI() {
+        if (state.discountMode === 'pct') {
+          els.discModePct.className = 'px-2 py-0.5 rounded bg-white text-indigo-600 shadow-sm transition';
+          els.discModeFlat.className = 'px-2 py-0.5 rounded text-slate-500 hover:text-slate-700 transition';
+        } else {
+          els.discModeFlat.className = 'px-2 py-0.5 rounded bg-white text-indigo-600 shadow-sm transition';
+          els.discModePct.className = 'px-2 py-0.5 rounded text-slate-500 hover:text-slate-700 transition';
+        }
+      }
+
+      // Render Line Items Form Rows
+      function renderLineItemsEditor() {
+        els.itemsContainer.innerHTML = '';
+
+        state.items.forEach((item, index) => {
+          const row = document.createElement('div');
+          row.className = 'grid grid-cols-1 sm:grid-cols-12 gap-2 items-center bg-slate-50/70 sm:bg-transparent p-3 sm:p-0 rounded-xl border border-slate-200 sm:border-0';
+
+          row.innerHTML = `
+            <div class="sm:col-span-5">
+              <label class="block sm:hidden text-[11px] font-semibold text-slate-500 mb-1">Description</label>
+              <input type="text" data-field="description" data-id="${item.id}" value="${escapeHtml(item.description)}"
+                placeholder="Service or product description"
+                class="w-full px-3 py-2 text-sm bg-white sm:bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 transition" />
+            </div>
+            <div class="grid grid-cols-2 sm:contents gap-2">
+              <div class="sm:col-span-2">
+                <label class="block sm:hidden text-[11px] font-semibold text-slate-500 mb-1">Qty</label>
+                <input type="number" min="0" step="any" data-field="qty" data-id="${item.id}" value="${item.qty}"
+                  class="w-full px-2.5 py-2 text-sm text-right bg-white sm:bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 transition tabular-nums" />
+              </div>
+              <div class="sm:col-span-3">
+                <label class="block sm:hidden text-[11px] font-semibold text-slate-500 mb-1">Unit Price</label>
+                <input type="number" min="0" step="any" data-field="price" data-id="${item.id}" value="${item.price}"
+                  class="w-full px-2.5 py-2 text-sm text-right bg-white sm:bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 transition tabular-nums" />
+              </div>
+            </div>
+            <div class="sm:col-span-2 flex items-center justify-between sm:justify-end gap-2 pt-1 sm:pt-0">
+              <span class="sm:hidden text-xs font-semibold text-slate-500">
+                Line: ${formatMoney((Number(item.qty) || 0) * (Number(item.price) || 0))}
+              </span>
+              <button type="button" data-remove="${item.id}" title="Remove item"
+                class="inline-flex items-center justify-center h-8 w-8 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition ${state.items.length === 1 ? 'opacity-40 cursor-not-allowed' : ''}"
+                ${state.items.length === 1 ? 'disabled' : ''}>
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                </svg>
+              </button>
+            </div>
+          `;
+
+          els.itemsContainer.appendChild(row);
+        });
+      }
+
+      // Render Live Invoice Preview
+      function renderPreview() {
+        const totals = calculateTotals();
+
+        els.prevBusinessName.textContent = state.businessName.trim() || 'Your Business Name';
+        els.prevBusinessContact.textContent = state.businessContact.trim();
+        els.prevBusinessContact.style.display = state.businessContact.trim() ? 'block' : 'none';
+
+        els.prevInvoiceNumber.textContent = state.invoiceNumber.trim() || 'INV-1001';
+        els.prevInvoiceDate.textContent = formatDisplayDate(state.invoiceDate);
+        els.prevDueDate.textContent = formatDisplayDate(state.dueDate);
+
+        els.prevClientName.textContent = state.clientName.trim() || 'Client Name';
+        els.prevClientContact.textContent = state.clientContact.trim() || 'Client phone / email';
+        els.prevClientContact.className = state.clientContact.trim()
+          ? 'text-sm text-slate-600 mt-0.5'
+          : 'text-sm text-slate-400 italic mt-0.5';
+
+        // Line items table in preview
+        if (state.items.length === 0) {
+          els.prevItemsBody.innerHTML = `
+            <tr>
+              <td colspan="4" class="py-6 text-center text-slate-400 italic">No line items added yet.</td>
+            </tr>
+          `;
+        } else {
+          els.prevItemsBody.innerHTML = state.items.map((item) => {
+            const qty = Math.max(0, Number(item.qty) || 0);
+            const price = Math.max(0, Number(item.price) || 0);
+            const lineTotal = qty * price;
+            const desc = item.description.trim() || 'Untitled Item';
+            return `
+              <tr class="hover:bg-slate-50/60">
+                <td class="py-3.5 px-3 font-medium text-slate-800">${escapeHtml(desc)}</td>
+                <td class="py-3.5 px-2 text-right text-slate-600 tabular-nums">${qty}</td>
+                <td class="py-3.5 px-2 text-right text-slate-600 tabular-nums">${formatMoney(price)}</td>
+                <td class="py-3.5 px-3 text-right font-semibold text-slate-900 tabular-nums">${formatMoney(lineTotal)}</td>
+              </tr>
+            `;
+          }).join('');
+        }
+
+        // Totals
+        els.prevSubtotal.textContent = formatMoney(totals.subtotal);
+
+        if (totals.discountAmount > 0) {
+          els.prevDiscountRow.classList.remove('hidden');
+          els.prevDiscountLabel.textContent = state.discountMode === 'pct'
+            ? `Discount (${Number(state.discountValue) || 0}%)`
+            : 'Discount';
+          els.prevDiscount.textContent = `- ${formatMoney(totals.discountAmount)}`;
+        } else {
+          els.prevDiscountRow.classList.add('hidden');
+        }
+
+        if (totals.taxRate > 0) {
+          els.prevTaxRow.classList.remove('hidden');
+          els.prevTaxLabel.textContent = `GST / Tax (${totals.taxRate}%)`;
+          els.prevTax.textContent = formatMoney(totals.taxAmount);
+        } else {
+          els.prevTaxRow.classList.add('hidden');
+        }
+
+        const formattedGrand = formatMoney(totals.grandTotal);
+        els.prevGrandTotal.textContent = formattedGrand;
+        els.prevHeroTotal.textContent = formattedGrand;
+
+        // Notes
+        const notes = state.paymentNotes.trim();
+        if (notes) {
+          els.prevNotesWrapper.classList.remove('hidden');
+          els.prevPaymentNotes.textContent = notes;
+        } else {
+          els.prevNotesWrapper.classList.add('hidden');
+        }
+
+        els.prevCurrencyBadge.textContent = `Currency: ${state.currency}`;
+      }
+
+      // Auto-save & Persistence
+      function saveAutoSave() {
+        try {
+          localStorage.setItem(AUTOSAVE_KEY, JSON.stringify(state));
+          els.autosaveStatus.textContent = 'Auto-saved';
+        } catch (e) {
+          console.warn('Could not save to localStorage', e);
+        }
+      }
+
+      function loadAutoSave() {
+        try {
+          const raw = localStorage.getItem(AUTOSAVE_KEY);
+          if (!raw) return null;
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.items)) return parsed;
+        } catch (e) {
+          return null;
+        }
+        return null;
+      }
+
+      let toastTimer = null;
+      function showToast(msg) {
+        els.toastMessage.textContent = msg;
+        els.toast.classList.remove('translate-y-4', 'opacity-0', 'pointer-events-none');
+        els.toast.classList.add('translate-y-0', 'opacity-100');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          els.toast.classList.add('translate-y-4', 'opacity-0', 'pointer-events-none');
+          els.toast.classList.remove('translate-y-0', 'opacity-100');
+        }, 2600);
+      }
+
+      function updateAndSave() {
+        renderPreview();
+        saveAutoSave();
+      }
+
+      // Bind Scalar Inputs
+      const fieldBindings = [
+        ['currency', 'currency'],
+        ['businessName', 'businessName'],
+        ['businessContact', 'businessContact'],
+        ['invoiceNumber', 'invoiceNumber'],
+        ['clientName', 'clientName'],
+        ['clientContact', 'clientContact'],
+        ['invoiceDate', 'invoiceDate'],
+        ['dueDate', 'dueDate'],
+        ['taxRate', 'taxRate'],
+        ['discountValue', 'discountValue'],
+        ['paymentNotes', 'paymentNotes'],
+      ];
+
+      fieldBindings.forEach(([elKey, stateKey]) => {
+        els[elKey].addEventListener('input', (e) => {
+          state[stateKey] = e.target.value;
+          updateAndSave();
+        });
+      });
+
+      // Discount Mode Toggle
+      els.discModeFlat.addEventListener('click', () => {
+        state.discountMode = 'flat';
+        updateDiscountModeUI();
+        updateAndSave();
+      });
+
+      els.discModePct.addEventListener('click', () => {
+        state.discountMode = 'pct';
+        updateDiscountModeUI();
+        updateAndSave();
+      });
+
+      // Line Items Events (Event Delegation)
+      els.itemsContainer.addEventListener('input', (e) => {
+        const target = e.target;
+        const id = target.getAttribute('data-id');
+        const field = target.getAttribute('data-field');
+        if (!id || !field) return;
+
+        const item = state.items.find((i) => i.id === id);
+        if (!item) return;
+
+        if (field === 'description') {
+          item.description = target.value;
+        } else {
+          item[field] = target.value === '' ? '' : Math.max(0, Number(target.value));
+        }
+        updateAndSave();
+      });
+
+      els.itemsContainer.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-remove]');
+        if (!btn || state.items.length <= 1) return;
+        const id = btn.getAttribute('data-remove');
+        state.items = state.items.filter((i) => i.id !== id);
+        renderLineItemsEditor();
+        updateAndSave();
+      });
+
+      els.btnAddItem.addEventListener('click', () => {
+        state.items.push({
+          id: cryptoRandomId(),
+          description: '',
+          qty: 1,
+          price: 0,
+        });
+        renderLineItemsEditor();
+        updateAndSave();
+        // Focus the new description input
+        const inputs = els.itemsContainer.querySelectorAll('input[data-field="description"]');
+        if (inputs.length) inputs[inputs.length - 1].focus();
+      });
+
+      // Regenerate Invoice Number
+      els.btnRegenInv.addEventListener('click', () => {
+        state.invoiceNumber = getNextInvoiceNumber(true);
+        els.invoiceNumber.value = state.invoiceNumber;
+        updateAndSave();
+        showToast(`Invoice number updated to ${state.invoiceNumber}`);
+      });
+
+      // Download / Print PDF
+      els.btnPrint.addEventListener('click', () => {
+        window.print();
+      });
+
+      // Copy Summary for WhatsApp
+      els.btnWhatsapp.addEventListener('click', async () => {
+        const totals = calculateTotals();
+        const business = state.businessName.trim() || 'Freelancer / Business';
+        const client = state.clientName.trim() || 'Client';
+        const inv = state.invoiceNumber.trim() || 'INV-1001';
+        const due = formatDisplayDate(state.dueDate);
+
+        const itemLines = state.items
+          .filter((i) => i.description.trim() || Number(i.price) > 0)
+          .map((i, idx) => {
+            const qty = Math.max(0, Number(i.qty) || 0);
+            const price = Math.max(0, Number(i.price) || 0);
+            return `${idx + 1}. ${i.description.trim() || 'Service'} (${qty} x ${formatMoney(price)}) = *${formatMoney(qty * price)}*`;
+          });
+
+        const lines = [
+          `*INVOICE: ${inv}*`,
+          `From: *${business}*`,
+          `To: ${client}`,
+          `Due Date: ${due}`,
+          '',
+          '*Items:*',
+          ...(itemLines.length ? itemLines : ['—']),
+          '',
+          `Subtotal: ${formatMoney(totals.subtotal)}`,
+        ];
+
+        if (totals.discountAmount > 0) {
+          lines.push(`Discount: -${formatMoney(totals.discountAmount)}`);
+        }
+        if (totals.taxRate > 0) {
+          lines.push(`GST/Tax (${totals.taxRate}%): ${formatMoney(totals.taxAmount)}`);
+        }
+        lines.push(`*Grand Total: ${formatMoney(totals.grandTotal)}*`);
+
+        if (state.paymentNotes.trim()) {
+          lines.push('', `*Payment Details:*`, state.paymentNotes.trim());
+        }
+
+        const summaryText = lines.join('\n');
+
+        try {
+          await navigator.clipboard.writeText(summaryText);
+          showToast('WhatsApp summary copied to clipboard!');
+        } catch (err) {
+          // Fallback for restricted clipboard contexts
+          const textarea = document.createElement('textarea');
+          textarea.value = summaryText;
+          textarea.style.position = 'fixed';
+          textarea.style.opacity = '0';
+          document.body.appendChild(textarea);
+          textarea.select();
+          document.execCommand('copy');
+          document.body.removeChild(textarea);
+          showToast('WhatsApp summary copied to clipboard!');
+        }
+      });
+
+      // Explicit Save Draft
+      els.btnSaveDraft.addEventListener('click', () => {
+        try {
+          localStorage.setItem(DRAFT_KEY, JSON.stringify({
+            savedAt: new Date().toISOString(),
+            data: state,
+          }));
+          showToast('Draft saved to browser storage!');
+        } catch (e) {
+          showToast('Unable to save draft.');
+        }
+      });
+
+      // Explicit Load Draft
+      els.btnLoadDraft.addEventListener('click', () => {
+        try {
+          const raw = localStorage.getItem(DRAFT_KEY);
+          if (!raw) {
+            showToast('No saved draft found yet.');
+            return;
+          }
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.data) {
+            state = parsed.data;
+            syncFormFromState();
+            updateAndSave();
+            showToast('Saved draft loaded!');
+          }
+        } catch (e) {
+          showToast('Could not load saved draft.');
+        }
+      });
+
+      // New Invoice (keeps Business Name & Payment Notes for convenience)
+      els.btnNewInvoice.addEventListener('click', () => {
+        const keepBusiness = state.businessName;
+        const keepContact = state.businessContact;
+        const keepNotes = state.paymentNotes;
+        const keepCurrency = state.currency;
+
+        state = createDefaultState(getNextInvoiceNumber(true));
+        state.businessName = keepBusiness;
+        state.businessContact = keepContact;
+        state.paymentNotes = keepNotes;
+        state.currency = keepCurrency;
+        state.items = [{ id: cryptoRandomId(), description: '', qty: 1, price: 0 }];
+
+        syncFormFromState();
+        updateAndSave();
+        showToast(`Started new invoice ${state.invoiceNumber}`);
+      });
+
+      // Initial Boot
+      syncFormFromState();
+      renderPreview();
+    })();
+  </script>
+</body>
+</html>
